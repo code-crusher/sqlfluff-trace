@@ -242,6 +242,7 @@ class ParseContext:
         clear_terminators: bool = False,
         push_terminators: Optional[Sequence["Matchable"]] = None,
         track_progress: Optional[bool] = None,
+        count_depth: bool = True,
     ) -> Iterator["ParseContext"]:
         """Increment match depth.
 
@@ -260,15 +261,22 @@ class ParseContext:
                 tracking for deeper matches. This avoids having the linting
                 progress bar jump forward when performing greedy matches on
                 terminators.
+            count_depth (:obj:`bool`, optional): Whether this context should
+                count toward ``max_parse_depth``. Defaults to True. Set this to
+                False for wrappers which only scope terminators or tracking
+                around a nested match which *itself* counts, so that
+                ``match_depth`` measures grammar-node nesting rather than the
+                number of incidental wrappers. See issue #8570.
         """
         self._match_stack.append(self.match_segment)
         self.match_segment = name
-        self.match_depth += 1
-        if self.max_parse_depth > 0 and self.match_depth > self.max_parse_depth:
-            raise SQLParseError(
-                f"Maximum parse depth exceeded (limit {self.max_parse_depth}). "
-                "This may indicate deeply nested SQL or a malicious input."
-            )
+        if count_depth:
+            self.match_depth += 1
+            if self.max_parse_depth > 0 and self.match_depth > self.max_parse_depth:
+                raise SQLParseError(
+                    f"Maximum parse depth exceeded (limit {self.max_parse_depth}). "
+                    "This may indicate deeply nested SQL or a malicious input."
+                )
         _append, _terms = self._set_terminators(clear_terminators, push_terminators)
         _track_progress = self.track_progress
         if track_progress is False:
@@ -282,7 +290,8 @@ class ParseContext:
             self._reset_terminators(
                 _append, _terms, clear_terminators=clear_terminators
             )
-            self.match_depth -= 1
+            if count_depth:
+                self.match_depth -= 1
             # Reset back to old name
             self.match_segment = self._match_stack.pop()
             # Reset back to old progress tracking.

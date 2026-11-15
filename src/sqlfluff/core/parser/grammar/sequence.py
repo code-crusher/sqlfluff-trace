@@ -512,11 +512,18 @@ class Bracketed(Sequence):
                 segments, content_start_idx
             )
 
-        # Match the content with the end bracket as a terminator
+        # Match the content with the end bracket as a terminator.
+        # NOTE: This wrapper only scopes terminators around the content match;
+        # it isn't a grammar level of its own, and the Rust parser has no
+        # corresponding frame (its `Bracketed` frame descends straight into the
+        # content). Counting it would make the two engines disagree on what
+        # `max_parse_depth` means. See
+        # https://github.com/sqlfluff/sqlfluff/issues/8570
         with parse_context.deeper_match(
             name="Bracketed-Content",
             clear_terminators=True,
             push_terminators=[end_bracket],
+            count_depth=False,
         ) as ctx:
             content_match = super().match(segments, content_start_idx, ctx)
 

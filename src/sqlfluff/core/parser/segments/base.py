@@ -808,7 +808,13 @@ class BaseSegment(metaclass=SegmentMetaclass):
 
         assert cls.match_grammar, f"{cls.__name__} has no match grammar."
 
-        with parse_context.deeper_match(name=cls.__name__) as ctx:
+        # NOTE: This wrapper is purely incidental to traversal: the grammar
+        # match inside it is what actually descends, and it counts toward
+        # max_parse_depth in its own right. Counting this too would charge two
+        # levels per segment reference, which the Rust parser does not do (a
+        # `Ref` frame descends into the referenced grammar with no frame for
+        # the segment itself). See https://github.com/sqlfluff/sqlfluff/issues/8570
+        with parse_context.deeper_match(name=cls.__name__, count_depth=False) as ctx:
             match = cls.match_grammar.match(segments, idx, ctx)
 
         # Wrap are return regardless of success.
